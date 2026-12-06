@@ -1,0 +1,157 @@
+$date
+	Sun Dec 06 13:05:41 2026
+$end
+$version
+	Icarus Verilog
+$end
+$timescale
+	1ps
+$end
+$scope module tb_bnn_xor $end
+$var wire 1 ! y $end
+$var reg 1 " expected $end
+$var reg 2 # x [1:0] $end
+$var integer 32 $ errors [31:0] $end
+$scope module dut $end
+$var wire 2 % x [1:0] $end
+$var wire 1 ! y $end
+$var wire 2 & h [1:0] $end
+$scope module hidden_n0 $end
+$var wire 2 ' threshold [1:0] $end
+$var wire 2 ( w [1:0] $end
+$var wire 2 ) x [1:0] $end
+$var wire 2 * xnor_out [1:0] $end
+$var wire 1 + y $end
+$var parameter 32 , THRESH_WIDTH $end
+$var parameter 32 - WIDTH $end
+$var reg 2 . popcount [1:0] $end
+$var integer 32 / i [31:0] $end
+$upscope $end
+$scope module hidden_n1 $end
+$var wire 2 0 threshold [1:0] $end
+$var wire 2 1 w [1:0] $end
+$var wire 2 2 x [1:0] $end
+$var wire 2 3 xnor_out [1:0] $end
+$var wire 1 4 y $end
+$var parameter 32 5 THRESH_WIDTH $end
+$var parameter 32 6 WIDTH $end
+$var reg 2 7 popcount [1:0] $end
+$var integer 32 8 i [31:0] $end
+$upscope $end
+$scope module output_n0 $end
+$var wire 2 9 threshold [1:0] $end
+$var wire 2 : w [1:0] $end
+$var wire 2 ; x [1:0] $end
+$var wire 2 < xnor_out [1:0] $end
+$var wire 1 ! y $end
+$var parameter 32 = THRESH_WIDTH $end
+$var parameter 32 > WIDTH $end
+$var reg 2 ? popcount [1:0] $end
+$var integer 32 @ i [31:0] $end
+$upscope $end
+$upscope $end
+$scope begin $ivl_for_loop0 $end
+$var integer 32 A i [31:0] $end
+$upscope $end
+$upscope $end
+$enddefinitions $end
+$comment Show the parameter values. $end
+$dumpall
+b10 >
+b10 =
+b10 6
+b10 5
+b10 -
+b10 ,
+$end
+#0
+$dumpvars
+b0 A
+b10 @
+b0 ?
+b0 <
+b0 ;
+b11 :
+b1 9
+b10 8
+b1 7
+04
+b1 3
+b0 2
+b10 1
+b10 0
+b10 /
+b1 .
+0+
+b10 *
+b0 )
+b1 (
+b10 '
+b0 &
+b0 %
+b0 $
+b0 #
+0"
+0!
+$end
+#10000
+1!
+b1 ?
+b10 @
+b1 <
+b1 &
+b1 ;
+1+
+b10 /
+b10 .
+b10 8
+b0 7
+b11 *
+b0 3
+1"
+b1 #
+b1 %
+b1 )
+b1 2
+b1 A
+#20000
+b10 @
+b1 ?
+b10 <
+0+
+b10 &
+b10 ;
+14
+b10 /
+b0 .
+b10 7
+b10 8
+b0 *
+b11 3
+b10 #
+b10 %
+b10 )
+b10 2
+b10 A
+#30000
+0!
+b10 @
+b0 ?
+b0 <
+b0 &
+b0 ;
+04
+b1 .
+b10 /
+b10 8
+b1 7
+b1 *
+b10 3
+0"
+b11 #
+b11 %
+b11 )
+b11 2
+b11 A
+#40000
+b100 A
