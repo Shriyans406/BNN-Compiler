@@ -17,6 +17,47 @@ def bits_to_verilog_bin_str(bits, pad_to_width: int) -> str:
     return "".join(str(int(b)) for b in reversed(padded))
 
 
+def generate_seq_mem_files(model_data: dict, rtl_gen_dir: Path, tb_gen_dir: Path):
+    in_bits = model_data["architecture"]["in_bits"]
+    hidden_units = model_data["architecture"]["hidden_units"]
+    num_classes = model_data["architecture"]["num_classes"]
+    max_width = max(in_bits, hidden_units)
+
+    w1 = model_data["layer1"]["weights"]       # (hidden_units, in_bits)
+    t1 = model_data["layer1"]["thresholds"]    # (hidden_units,)
+    w2 = model_data["layer2"]["weights"]       # (num_classes, hidden_units)
+
+    pop_width = math.ceil(math.log2(max_width + 2))
+    pad_l1 = max_width - in_bits
+    pad_l2 = max_width - hidden_units
+
+    # Unified ROM: first HIDDEN_UNITS rows = Layer 1, next NUM_CLASSES rows = Layer 2
+    with open(rtl_gen_dir / "seq_weights.mem", "w", encoding="utf-8") as fw, \
+         open(rtl_gen_dir / "seq_thresholds.mem", "w", encoding="utf-8") as ft:
+
+        for row, thresh in zip(w1, t1):
+            fw.write(bits_to_verilog_bin_str(row, max_width) + "\n")
+            # Unused padded upper bits have x=0 and w=0 -> XNOR=1, adding pad_l1 to popcount
+            adj_thresh = int(thresh) + pad_l1
+            ft.write(format(adj_thresh, f"0{pop_width}b") + "\n")
+
+        for row in w2:
+            fw.write(bits_to_verilog_bin_str(row, max_width) + "\n")
+            # Store pad_l2 as threshold offset so hardware subtracts padding cleanly
+            ft.write(format(pad_l2, f"0{pop_width}b") + "\n")
+
+    # Testbench vectors
+    test_inputs = model_data["test_samples"]["inputs_hw"]
+    expected_preds = model_data["test_samples"]["expected_preds"]
+    class_width = max(1, math.ceil(math.log2(num_classes)))
+
+    with open(tb_gen_dir / "seq_test_inputs.mem", "w", encoding="utf-8") as f:
+        for x_row in test_inputs:
+            f.write(bits_to_verilog_bin_str(x_row, in_bits) + "\n")
+
+    with open(tb_gen_dir / "seq_test_expected.mem", "w", encoding="utf-8") as f:
+        for pred in expected_preds:
+            f.write(format(int(pred), f"0{class_width}b") + "\n")
 
 
 def generate_seq_top_verilog(model_data: dict, rtl_gen_dir: Path):
@@ -185,6 +226,124 @@ endmodule
     with open(rtl_gen_dir / "bnn_seq_top.v", "w", encoding="utf-8") as f:
         f.write(verilog_code)
 
+
+def generate_seq_testbench(model_data: dict, tb_gen_dir: Path):
+    in_bits = model_data["architecture"]["in_bits"]
+    num_classes = model_data["architecture"]["num_classes"]
+    num_samples = len(model_data["test_samples"]["inputs_hw"])
+    class_width = max(1, math.ceil(math.log2(num_classes)))
+
+    tb_code = f"""// tb/generated/tb_bnn_seq_top.v
+// AUTO-GENERATED Testbench for Time-Multiplexed bnn_seq_top
+`timescale 1ns / 1ps
+
+module tb_bnn_seq_top;
+
+    localparam IN_BITS     = {in_bits};
+    localparam CLASS_WIDTH = {class_width};
+    localparam NUM_SAMPLES = {num_samples};
+
+    reg                    clk;
+    reg                    rst_n;
+    reg                    start;
+    reg  [IN_BITS-1:0]     x_in;
+    wire [CLASS_WIDTH-1:0] pred_class;
+    wire                   done;
+
+    reg [IN_BITS-1:0]     test_inputs   [0:NUM_SAMPLES-1];
+    reg [CLASS_WIDTH-1:0] test_expected [0:NUM_SAMPLES-1];
+
+    bnn_seq_top dut (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .start      (start),
+        .x_in       (x_in),
+        .pred_class (pred_class),
+        .done       (done)
+    );
+
+    always #5 clk = ~clk;
+
+    integer idx;
+    integer mismatches;
+    integer cycle_count;
+
+    initial begin
+        $dumpfile("sim/bnn_seq_top.vcd");
+        $dumpvars(0, tb_bnn_seq_top);
+
+        $readmemb("tb/generated/seq_test_inputs.mem", test_inputs);
+        $readmemb("tb/generated/seq_test_expected.mem", test_expected);
+
+        clk        = 1'b0;
+        rst_n      = 1'b0;
+        start      = 1'b0;
+        x_in       = {{IN_BITS{{1'b0}}}};
+        mismatches = 0;
+
+        #20;
+        rst_n = 1'b1;
+        #10;
+
+        $display("================================================================");
+        $display("Verifying Time-Multiplexed BNN Engine on %0d Test Samples", NUM_SAMPLES);
+        $display("================================================================");
+
+        for (idx = 0; idx < NUM_SAMPLES; idx = idx + 1) begin
+            @(negedge clk);
+            x_in        = test_inputs[idx];
+            start       = 1'b1;
+            cycle_count = 0;
+
+            @(negedge clk);
+            start = 1'b0;
+
+            while (done !== 1'b1) begin
+                @(posedge clk);
+                cycle_count = cycle_count + 1;
+            end
+            #1;
+
+            if (pred_class !== test_expected[idx]) begin
+                $display("Sample %2d | Cycles=%2d | RTL=%0d | Python=%0d | MISMATCH!",
+                         idx, cycle_count, pred_class, test_expected[idx]);
+                mismatches = mismatches + 1;
+            end else begin
+                $display("Sample %2d | Cycles=%2d | RTL=%0d | Python=%0d | MATCH",
+                         idx, cycle_count, pred_class, test_expected[idx]);
+            end
+        end
+
+        $display("================================================================");
+        if (mismatches == 0) begin
+            $display("PASS: %0d / %0d samples matched Python reference model (100.00%%)!",
+                     NUM_SAMPLES, NUM_SAMPLES);
+        end else begin
+            $display("FAIL: %0d mismatches out of %0d samples.", mismatches, NUM_SAMPLES);
+        end
+        $display("================================================================");
+        $finish;
+    end
+
+endmodule
+"""
+    with open(tb_gen_dir / "tb_bnn_seq_top.v", "w", encoding="utf-8") as f:
+        f.write(tb_code)
+
+
+def compile_model_to_seq_verilog(model_path: Path, repo_root: Path):
+    with open(model_path, "r", encoding="utf-8") as f:
+        model_data = json.load(f)
+
+    rtl_gen_dir = repo_root / "rtl" / "generated"
+    tb_gen_dir = repo_root / "tb" / "generated"
+    rtl_gen_dir.mkdir(parents=True, exist_ok=True)
+    tb_gen_dir.mkdir(parents=True, exist_ok=True)
+
+    generate_seq_mem_files(model_data, rtl_gen_dir, tb_gen_dir)
+    generate_seq_top_verilog(model_data, rtl_gen_dir)
+    generate_seq_testbench(model_data, tb_gen_dir)
+    return model_data
 
 
 def main():
