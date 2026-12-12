@@ -4,9 +4,9 @@
 
 module tb_bnn_seq_top;
 
-    localparam IN_BITS     = 16;
-    localparam CLASS_WIDTH = 2;
-    localparam NUM_SAMPLES = 30;
+    localparam IN_BITS     = 64;
+    localparam CLASS_WIDTH = 4;
+    localparam NUM_SAMPLES = 50;
 
     reg                    clk;
     reg                    rst_n;

@@ -1,17 +1,17 @@
 // rtl/generated/bnn_seq_top.v
 // AUTO-GENERATED Resource-Aware Time-Multiplexed BNN Engine
-// Architecture: 16 -> 12 -> 3 (MAX_WIDTH = 16)
-// Reuses ONE single 16-bit XNOR+Popcount neuron across 15 cycles.
+// Architecture: 64 -> 16 -> 10 (MAX_WIDTH = 64)
+// Reuses ONE single 64-bit XNOR+Popcount neuron across 26 cycles.
 
 module bnn_seq_top #(
-    parameter IN_BITS       = 16,
-    parameter HIDDEN_UNITS  = 12,
-    parameter NUM_CLASSES   = 3,
-    parameter MAX_WIDTH     = 16,
-    parameter TOTAL_NEURONS = 15,
-    parameter POP_WIDTH     = 5,
-    parameter IDX_WIDTH     = 4,
-    parameter CLASS_WIDTH   = 2,
+    parameter IN_BITS       = 64,
+    parameter HIDDEN_UNITS  = 16,
+    parameter NUM_CLASSES   = 10,
+    parameter MAX_WIDTH     = 64,
+    parameter TOTAL_NEURONS = 26,
+    parameter POP_WIDTH     = 7,
+    parameter IDX_WIDTH     = 5,
+    parameter CLASS_WIDTH   = 4,
     parameter W_FILE        = "rtl/generated/seq_weights.mem",
     parameter T_FILE        = "rtl/generated/seq_thresholds.mem"
 )(
